@@ -230,7 +230,7 @@ public class A2aTaskService {
             .orElse("none");
     }
 
-    private List> toProductMaps(List<Product> products) {
+            private List<?> toProductMaps(List<Product> products) {
         return products.stream().map(this::toProductMap).toList();
     }
 

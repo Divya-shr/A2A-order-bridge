@@ -62,7 +62,7 @@ public class A2aController {
 
     @PostMapping("/")
     @SuppressWarnings("unchecked")
-    public ResponseEntity> handleJsonRpc(@RequestBody Map<String, Object> request) {
+            public ResponseEntity<?> handleJsonRpc(@RequestBody Map<String, Object> request) {
         Object id = request.get("id");
         Object rawMethod = request.get("method");
         if (!(rawMethod instanceof String method) || method.isBlank()) {
