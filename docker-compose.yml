@@ -1,0 +1,30 @@
+services:
+  inventory-agent:
+    build:
+      context: .
+      dockerfile: inventory-agent-java/Dockerfile
+    container_name: a2a-inventory-agent
+    ports:
+      - "8080:8080"
+    volumes:
+      - inventory-data:/app/data
+    restart: unless-stopped
+
+  supervisor-ui:
+    build:
+      context: .
+      dockerfile: buyer-agent-python/Dockerfile
+    container_name: a2a-supervisor-ui
+    ports:
+      - "3000:3000"
+    environment:
+      INVENTORY_AGENT_URL: http://inventory-agent:8080
+      SUPERVISOR_HOST: 0.0.0.0
+      SUPERVISOR_PORT: "3000"
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      - inventory-agent
+    restart: unless-stopped
+
+volumes:
+  inventory-data:

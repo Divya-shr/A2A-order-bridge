@@ -17,6 +17,9 @@ BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_FILE = BASE_DIR.parent / "frontend" / "index.html"
 INVENTORY_AGENT_URL = os.getenv("INVENTORY_AGENT_URL", "http://localhost:8080")
 PORT = int(os.getenv("SUPERVISOR_PORT", "3000"))
+PORT = int(os.getenv("SUPERVISOR_PORT", "3000"))
+HOST = os.getenv("SUPERVISOR_HOST", "127.0.0.1")
+
 
 
 def extract_artifact_text(task: dict[str, Any]) -> str:
@@ -280,7 +283,7 @@ class SupervisorHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), SupervisorHandler)
+    server = ThreadingHTTPServer((HOST, PORT), SupervisorHandler)
     print(f"A2A Order Bridge UI + Supervisor API running at http://localhost:{PORT}")
     print(f"Connected to Java Inventory Agent at {INVENTORY_AGENT_URL}")
     print("Press Ctrl + C to stop.")

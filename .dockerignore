@@ -1,0 +1,12 @@
+.git
+.gitignore
+**/target
+**/data
+**/.venv
+**/__pycache__
+*.pyc
+*.mv.db
+*.trace.db
+docs
+postman
+README.md
