@@ -78,7 +78,7 @@ public class A2aTaskService {
                     state = "TASK_STATE_INPUT_REQUIRED";
                     String baseMsg = inventoryService.reserveItem(matched.getName(), qty);
                     String budgetNote = (maxBudget != null && matched.getStockQty() * matched.getPrice() > maxBudget)
-                        ? " Even available stock (" + matched.getStockQty() + " units) costs INR "
+                        ? ". Even available stock (" + matched.getStockQty() + " units) costs INR "
                             + (matched.getStockQty() * matched.getPrice()) + ", exceeding budget INR " + maxBudget + "."
                         : "";
                     reply = baseMsg + budgetNote;
@@ -102,13 +102,14 @@ public class A2aTaskService {
                     metadata.put("maxBudget", maxBudget);
                     metadata.put("alternatives", toProductMaps(alternatives));
                 } else {
+                    int remainingStock = matched.getStockQty() - qty;
                     String reservationResult = inventoryService.reserveItem(matched.getName(), qty);
                     reply = reservationResult;
                     metadata.put("action", "RESERVED");
                     metadata.put("product", matched.getName());
                     metadata.put("quantity", qty);
                     metadata.put("totalCost", total);
-                    metadata.put("remainingStock", matched.getStockQty() - qty);
+                    metadata.put("remainingStock", remainingStock);
                     if (maxBudget != null) {
                         metadata.put("maxBudget", maxBudget);
                         metadata.put("budgetRemaining", maxBudget - total);
@@ -230,7 +231,7 @@ public class A2aTaskService {
             .orElse("none");
     }
 
-            private List<?> toProductMaps(List<Product> products) {
+    private List<?> toProductMaps(List<Product> products) {
         return products.stream().map(this::toProductMap).toList();
     }
 
