@@ -87,6 +87,12 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 18px;
+      white-space: nowrap;
+    }
     .btn-approve { background: var(--green); color: #052e16; }
     .btn-reject { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
 
@@ -126,6 +132,68 @@
     .kpi-val.amber { color: var(--amber); }
     .kpi-val.green { color: var(--green); }
 
+    .run-card { margin-bottom: 20px; }
+    .run-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1 1 150px;
+    }
+    .field.wide { flex: 2 1 240px; }
+    .field label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+    .field select, .field input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.86rem;
+    }
+    .field select:focus, .field input:focus { outline: none; border-color: var(--accent); }
+
+    .trace-box {
+      margin-top: 14px;
+      background: #070b16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.79rem;
+    }
+    .trace-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      margin-bottom: 2px;
+      border-bottom: 1px solid rgba(37, 51, 87, 0.7);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 0.82rem;
+    }
+    .trace-line { display: flex; gap: 8px; line-height: 1.45; word-break: break-word; }
+    .trace-tag { font-weight: 700; white-space: nowrap; }
+    .t-discovery .trace-tag { color: #818cf8; }
+    .t-memory .trace-tag { color: #c084fc; }
+    .t-agent .trace-tag { color: #38bdf8; }
+    .t-warn .trace-tag { color: #fbbf24; }
+    .t-ok .trace-tag { color: #34d399; }
+    .t-err .trace-tag { color: #f87171; }
+
     .grid-main {
       display: grid;
       grid-template-columns: 1.25fr 1fr;
@@ -155,7 +223,10 @@
       font-size: 0.75rem;
       padding: 2px 9px;
       border-radius: 999px;
+      white-space: nowrap;
     }
+    .count-badge.online { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); background: var(--green-bg); }
+    .count-badge.offline { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); background: var(--red-bg); }
 
     .approval-list { display: flex; flex-direction: column; gap: 12px; }
     .approval-item {
@@ -300,6 +371,31 @@
       </div>
     </section>
 
+    <section class="card run-card">
+      <div class="card-header">
+        <h2>Launch Supervisor Run</h2>
+        <span id="supervisorBadge" class="count-badge">Checking API...</span>
+      </div>
+      <form id="runForm" class="run-form" onsubmit="runSupervisor(event)">
+        <div class="field wide">
+          <label for="runProduct">Product</label>
+          <select id="runProduct" required>
+            <option value="Wireless Keyboard">Wireless Keyboard</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="runQty">Quantity</label>
+          <input id="runQty" type="number" min="1" value="3" required />
+        </div>
+        <div class="field">
+          <label for="runBudget">Max Budget (INR)</label>
+          <input id="runBudget" type="number" min="1" value="4000" required />
+        </div>
+        <button id="runBtn" type="submit" class="btn-primary">Run Supervisor</button>
+      </form>
+      <div id="runTrace" class="trace-box" style="display:none;"></div>
+    </section>
+
     <div class="grid-main">
       <section class="card">
         <div class="card-header">
@@ -311,9 +407,8 @@
         </div>
         <div id="approvalList" class="approval-list"></div>
         <div class="hint-box">
-          To queue a new item for browser review, run:<br />
-          <code>.\.venv\Scripts\python.exe supervisor.py --product "Wireless Keyboard" --qty 3 --budget 4000</code>
-          and press <strong>L</strong> (Leave Pending).
+          Use <strong>Launch Supervisor Run</strong> above to trigger new orders directly from the browser, or run<br />
+          <code>.\.venv\Scripts\python.exe supervisor.py --product "Wireless Keyboard" --qty 3 --budget 4000</code> in the CLI.
         </div>
       </section>
 
@@ -364,8 +459,13 @@
 
   <script>
     const API_BASE = "http://localhost:8080";
+    const SUPERVISOR_API = window.location.protocol.startsWith("http")
+      ? window.location.origin
+      : "http://localhost:3000";
+
     let approvalFilter = "PENDING";
     let cachedApprovals = [];
+    let lastProductSignature = "";
     const draftNotes = new Map();
 
     function esc(value) {
@@ -401,6 +501,82 @@
 
     function saveDraft(id, val) {
       draftNotes.set(id, val);
+    }
+
+    function syncProductDropdown(products) {
+      const signature = products.map(p => p.name).join("|");
+      if (!products.length || signature === lastProductSignature) return;
+      const select = document.getElementById("runProduct");
+      const current = select.value;
+      select.innerHTML = products
+        .map(p => `<option value="${esc(p.name)}">${esc(p.name)} (INR ${esc(p.price)} &bull; stock ${esc(p.stockQty)})</option>`)
+        .join("");
+      if (products.some(p => p.name === current)) {
+        select.value = current;
+      }
+      lastProductSignature = signature;
+    }
+
+    async function checkSupervisorHealth() {
+      const badge = document.getElementById("supervisorBadge");
+      try {
+        const res = await fetch(`${SUPERVISOR_API}/api/health`);
+        if (!res.ok) throw new Error("Offline");
+        badge.textContent = "Supervisor API Ready";
+        badge.className = "count-badge online";
+      } catch {
+        badge.textContent = "Start api_server.py";
+        badge.className = "count-badge offline";
+      }
+    }
+
+    async function runSupervisor(event) {
+      event.preventDefault();
+      const btn = document.getElementById("runBtn");
+      const traceEl = document.getElementById("runTrace");
+      const product = document.getElementById("runProduct").value;
+      const qty = Number(document.getElementById("runQty").value);
+      const budget = Number(document.getElementById("runBudget").value);
+
+      btn.disabled = true;
+      btn.textContent = "Running...";
+      traceEl.style.display = "flex";
+      traceEl.innerHTML = `<div class="trace-line t-agent"><span class="trace-tag">[Supervisor]</span><span>Dispatching '${esc(qty)} &times; ${esc(product)}' (budget INR ${esc(budget)})...</span></div>`;
+
+      try {
+        const res = await fetch(`${SUPERVISOR_API}/api/run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ product, qty, budget })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const lines = (data.steps || []).map(s => `
+          <div class="trace-line t-${esc(s.level || "agent")}">
+            <span class="trace-tag">[${esc(s.tag)}]</span>
+            <span>${esc(s.message)}</span>
+          </div>
+        `).join("");
+
+        traceEl.innerHTML = `
+          <div class="trace-head">
+            <span>Session <span class="mono">${esc(data.contextId)}</span></span>
+            <span class="badge ${badgeClass(data.outcome)}">${esc(data.outcome)}</span>
+          </div>
+          ${lines}
+        `;
+        showToast(`Supervisor run finished: ${data.outcome}`);
+        await refreshAll();
+      } catch (err) {
+        traceEl.innerHTML = `<div class="trace-line t-err"><span class="trace-tag">[Error]</span><span>${esc(err.message)}</span></div>`;
+        showToast(`Run failed: ${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Supervisor";
+      }
     }
 
     async function resolveApproval(id, approve) {
@@ -440,7 +616,7 @@
     function renderApprovals(list) {
       const activeInput = document.activeElement;
       if (activeInput && activeInput.dataset && activeInput.dataset.noteId) {
-        return; // Don't clobber input focus while user is typing
+        return;
       }
       const container = document.getElementById("approvalList");
       const items = approvalFilter === "PENDING"
@@ -450,7 +626,7 @@
       if (!items.length) {
         container.innerHTML = `<div class="empty">${
           approvalFilter === "PENDING"
-            ? "No pending approvals right now. Run the Python supervisor and press L to queue one."
+            ? "No pending approvals right now. Run a request above to queue one."
             : "No approval records yet."
         }</div>`;
         return;
@@ -533,6 +709,7 @@
     }
 
     async function refreshAll() {
+      checkSupervisorHealth();
       try {
         const [cardRes, prodRes, appRes, memRes] = await Promise.all([
           fetch(`${API_BASE}/.well-known/agent-card.json`),
@@ -556,10 +733,11 @@
         document.getElementById("kpiPending").textContent = approvals.filter(a => a.status === "PENDING").length;
 
         renderAgentCard(card);
+        syncProductDropdown(products);
         renderProducts(products);
         renderApprovals(approvals);
         renderMemory(memory);
-      } catch (err) {
+      } catch {
         document.getElementById("statusDot").classList.remove("online");
         document.getElementById("statusText").textContent = "Offline — Start Spring Boot";
       }
